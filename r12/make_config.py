@@ -11,6 +11,7 @@ Wejscie (zmienne srodowiska):
   RDGEN_VERSION  tag RustDesk, np. 1.5.5
 Wyjscie: wpisy w pliku GITHUB_ENV, obrazki w RUNNER_TEMP/rdgen/.
 """
+import base64
 import json
 import os
 import re
@@ -53,7 +54,23 @@ def load_params():
         value = os.environ.get(name, "").strip()
         if value:
             params[field] = value
+    check_update(params)
     return params
+
+
+def check_update(params):
+    """Autoupdate z wlasnego serwera: klucz publiczny i adres musza byc podane razem."""
+    public_key = params.get("update_public_key", "")
+    if not public_key:
+        return
+    try:
+        valid = len(base64.b64decode(public_key, validate=True)) == 32
+    except (ValueError, TypeError):
+        valid = False
+    if not valid:
+        fail("update_public_key musi byc kluczem ed25519 w base64 (32 bajty).")
+    if not re.fullmatch(r"https://[a-z0-9.-]+", params.get("downloadLink", "")):
+        fail("przy update_public_key pole downloadLink musi miec postac https://nazwa, bez portu i sciezki.")
 
 
 def build_inputs(params, workdir):

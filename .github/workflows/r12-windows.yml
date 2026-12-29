@@ -126,16 +126,16 @@ jobs:
           sed -i '/name = "rustdesk"/ {n; s/version = ".*"/version = "${{ inputs.app_version }}"/}' ./Cargo.lock
           grep '^version = ' ./Cargo.toml
 
-      - name: Apply allow_custom_update patch
-        continue-on-error: true
+      - name: Autoupdate z wlasnego serwera
         if: ${{ env.update_public_key != '' }}
         shell: bash
         run: |
-          curl -sSL -o allow_custom_update.py https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/allow_custom_update.py
-          python3 allow_custom_update.py \
-            --rustdesk-root . \
-            --update-url "${{ env.downloadLink}}/api/version/latest" \
-            --ed25519-public-key "${{ env.update_public_key }}"
+          curl -sSfL -o allow_custom_update.py https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/allow_custom_update.py
+          curl -sSfL -o patch_update.py https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/r12/patch_update.py
+          PY=$(command -v python3 || command -v python)
+          export PYTHONUTF8=1
+          "$PY" allow_custom_update.py --rustdesk-root . --update-url "${{ env.downloadLink }}/api/version/latest" --ed25519-public-key "${{ env.update_public_key }}"
+          "$PY" patch_update.py --base-url "${{ env.downloadLink }}"
 
       - name: Restore bridge files
         uses: actions/download-artifact@v8
@@ -313,6 +313,13 @@ jobs:
           grep -qF -- "$SERVER_KEY" "$f" || { echo "BLAD: brak wlasnego klucza w config.rs"; exit 1; }
           if grep -qF 'rs-ny.rustdesk.com' "$f"; then echo "BLAD: zostal publiczny serwer"; exit 1; fi
           echo OK
+
+      - name: Kontrola autoupdate
+        if: ${{ env.update_public_key != '' }}
+        shell: bash
+        run: |
+          PY=$(command -v python3 || command -v python)
+          PYTHONUTF8=1 "$PY" patch_update.py --base-url "${{ env.downloadLink }}" --check
 
       - name: allow custom.txt
         uses: nick-fields/retry@v4
