@@ -60,6 +60,32 @@ VERIFY = """      - name: Kontrola adresu i klucza serwera
 """
 
 
+# Autoupdate z wlasnego serwera. Bledna poprawka przerywa build, zamiast dac klienta bez aktualizacji.
+def update_patch():
+    return f"""      - name: Autoupdate z wlasnego serwera
+        if: ${{{{ env.update_public_key != '' }}}}
+        shell: bash
+        run: |
+          curl -sSfL -o allow_custom_update.py {OWN_RAW}.github/patches/allow_custom_update.py
+          curl -sSfL -o patch_update.py {OWN_RAW}r12/patch_update.py
+          PY=$(command -v python3 || command -v python)
+          export PYTHONUTF8=1
+          "$PY" allow_custom_update.py --rustdesk-root . --update-url "${{{{ env.downloadLink }}}}/api/version/latest" --ed25519-public-key "${{{{ env.update_public_key }}}}"
+          "$PY" patch_update.py --base-url "${{{{ env.downloadLink }}}}"
+
+"""
+
+
+VERIFY_UPDATE = """      - name: Kontrola autoupdate
+        if: ${{ env.update_public_key != '' }}
+        shell: bash
+        run: |
+          PY=$(command -v python3 || command -v python)
+          PYTHONUTF8=1 "$PY" patch_update.py --base-url "${{ env.downloadLink }}" --check
+
+"""
+
+
 def common(text, platform, title):
     text = sub(text, r"^name: [^\n]*\nrun-name: [^\n]*\n", f"name: {title}\nrun-name: {title} ${{{{ inputs.version }}}}\n")
     text = sub(text, r"^      zip_url:\n.*?(?=^      app_version:)", "")
@@ -71,12 +97,13 @@ def common(text, platform, title):
     text = sub(text, step("Load Secrets"), config_step(platform))
     text = sub(text, step("Finalize and Cleanup zip/json"), "")
     text = sub(text, step("send file to api server"), "")
+    text = sub(text, step("Apply allow_custom_update patch"), update_patch())
     if UPSTREAM_RAW not in text:
         sys.exit("BLAD: brak odwolan do poprawek rdgen")
     text = text.replace(UPSTREAM_RAW, OWN_RAW)
     text = text.replace("actions/download-artifact@master", "actions/download-artifact@v8")
     marker = "      - name: allow custom.txt\n"
-    return sub(text, re.escape(marker), VERIFY + marker)
+    return sub(text, re.escape(marker), VERIFY + VERIFY_UPDATE + marker)
 
 
 def windows(text):
