@@ -146,8 +146,20 @@ def windows(text):
 """)
 
 
+# Homebrew nie ma juz gotowych paczek dla Intela, wiec "brew install llvm" kompiluje LLVM godzinami.
+# LLVM sluzy tu tylko jako libclang dla bindgen, a runner ma go juz w obrazie (llvm@N albo Xcode).
+MACOS_LLVM = """          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew install create-dmg
+          LIBCLANG=$(ls "$(brew --prefix)"/opt/llvm*/lib/libclang.dylib "$(xcode-select -p)"/Toolchains/XcodeDefault.xctoolchain/usr/lib/libclang.dylib 2>/dev/null | head -1)
+          test -n "$LIBCLANG" || { echo "BLAD: brak libclang na runnerze"; exit 1; }
+          echo "libclang: $LIBCLANG"
+          echo "LIBCLANG_PATH=$(dirname "$LIBCLANG")" >> "$GITHUB_ENV"
+"""
+
+
 def macos(text):
     text = common(text, "macos", "R12 klient macOS")
+    text = sub(text, r"^          brew install llvm create-dmg\n", MACOS_LLVM)
     text = sub(text, r"    env:\n(?=\n    steps:)", "")
     text = sub(text, re.escape("needs: [generate-bridge, setup]"), "needs: [generate-bridge]")
     text = sub(text, r'curl -k -L (?:(?!curl).)*?iconlink_uuid \}\}" \\\n[^\n]*iconlink_uuid \}\}"\n', 'cp "$RUNNER_TEMP/rdgen/icon.png" ./res/icon.png\n')
