@@ -76,6 +76,17 @@ def update_patch():
 """
 
 
+CONTACT = f"""      - name: Adres pomocy w oknie klienta
+        if: ${{{{ env.r12_contact != '' }}}}
+        shell: bash
+        run: |
+          curl -sSfL -o patch_contact.py {OWN_RAW}r12/patch_contact.py
+          PY=$(command -v python3 || command -v python)
+          PYTHONUTF8=1 "$PY" patch_contact.py "${{{{ env.r12_contact }}}}"
+
+"""
+
+
 VERIFY_UPDATE = """      - name: Kontrola autoupdate
         if: ${{ env.update_public_key != '' }}
         shell: bash
@@ -97,7 +108,7 @@ def common(text, platform, title):
     text = sub(text, step("Load Secrets"), config_step(platform))
     text = sub(text, step("Finalize and Cleanup zip/json"), "")
     text = sub(text, step("send file to api server"), "")
-    text = sub(text, step("Apply allow_custom_update patch"), update_patch())
+    text = sub(text, step("Apply allow_custom_update patch"), update_patch() + CONTACT)
     if UPSTREAM_RAW not in text:
         sys.exit("BLAD: brak odwolan do poprawek rdgen")
     text = text.replace(UPSTREAM_RAW, OWN_RAW)

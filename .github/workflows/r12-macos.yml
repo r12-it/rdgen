@@ -130,6 +130,14 @@ jobs:
           "$PY" allow_custom_update.py --rustdesk-root . --update-url "${{ env.downloadLink }}/api/version/latest" --ed25519-public-key "${{ env.update_public_key }}"
           "$PY" patch_update.py --base-url "${{ env.downloadLink }}"
 
+      - name: Adres pomocy w oknie klienta
+        if: ${{ env.r12_contact != '' }}
+        shell: bash
+        run: |
+          curl -sSfL -o patch_contact.py https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/r12/patch_contact.py
+          PY=$(command -v python3 || command -v python)
+          PYTHONUTF8=1 "$PY" patch_contact.py "${{ env.r12_contact }}"
+
       - name: Setup Python for icon processing
         uses: actions/setup-python@v6
         with:
