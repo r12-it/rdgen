@@ -1,0 +1,28 @@
+name: 'Konfiguracja klienta'
+description: 'Ustawia zmienne budowy z sekretu RDGEN_CONFIG (bez serwera rdgen)'
+inputs:
+  config: { description: 'sekret RDGEN_CONFIG', required: true }
+  icon: { description: 'sekret RDGEN_ICON', required: false, default: '' }
+  logo: { description: 'sekret RDGEN_LOGO', required: false, default: '' }
+  platform: { description: 'windows albo macos', required: true }
+  version: { description: 'tag RustDesk', required: true }
+runs:
+  using: composite
+  steps:
+    - name: Konfiguracja
+      shell: bash
+      env:
+        PYTHONUTF8: "1"
+        RDGEN_CONFIG: ${{ inputs.config }}
+        RDGEN_ICON: ${{ inputs.icon }}
+        RDGEN_LOGO: ${{ inputs.logo }}
+        RDGEN_PLATFORM: ${{ inputs.platform }}
+        RDGEN_VERSION: ${{ inputs.version }}
+      run: |
+        # Osobne venv, zeby nie zmieniac Pythona uzywanego do budowy.
+        PY=$(command -v python3 || command -v python)
+        "$PY" -m venv "$RUNNER_TEMP/rdgen-venv"
+        VENV="$RUNNER_TEMP/rdgen-venv/bin/python"
+        [ -x "$VENV" ] || VENV="$RUNNER_TEMP/rdgen-venv/Scripts/python.exe"
+        "$VENV" -m pip install --quiet --disable-pip-version-check -r requirements.txt
+        "$VENV" r12/make_config.py
