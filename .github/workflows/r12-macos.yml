@@ -870,3 +870,36 @@ jobs:
             SHA256SUMS-${{ matrix.job.arch }}.txt
           if-no-files-found: error
           retention-days: 14
+
+  wydanie:
+    name: Wydanie
+    needs: [build-for-macos]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: wydanie-klienta
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pobierz pliki z budowy
+        uses: actions/download-artifact@v8
+        with:
+          pattern: klient-*
+          path: pliki
+          merge-multiple: true
+
+      - name: Wydanie i podpis
+        env:
+          RDGEN_CONFIG: ${{ secrets.RDGEN_CONFIG }}
+          RDGEN_SIGNING_KEY: ${{ secrets.RDGEN_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.app_version || inputs.version }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/python" r12/publish_release.py --version "$VERSION" --files pliki

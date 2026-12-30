@@ -12,6 +12,7 @@ import base64
 import getpass
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -84,7 +85,7 @@ def build(args):
         fail("powtorzona nazwa pliku")
 
     try:
-        key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(getpass.getpass("Klucz prywatny z Vaultwarden: ").strip(), validate=True))
+        key = Ed25519PrivateKey.from_private_bytes(base64.b64decode((os.environ.get("RDGEN_SIGNING_KEY") or getpass.getpass("Klucz prywatny z Vaultwarden: ")).strip(), validate=True))
     except ValueError:
         fail("to nie jest klucz prywatny z keygen.")
     if args.public_key and public_b64(key) != args.public_key:
