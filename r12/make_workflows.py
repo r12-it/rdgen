@@ -97,6 +97,44 @@ VERIFY_UPDATE = """      - name: Kontrola autoupdate
 """
 
 
+def release_job(needs):
+    # always(): gdy GitHub nie da maszyny dla jednej wersji macOS, druga i tak trafia do wydania.
+    return f"""
+  wydanie:
+    name: Wydanie
+    needs: [{needs}]
+    if: ${{{{ always() }}}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: wydanie-klienta
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pobierz pliki z budowy
+        uses: actions/download-artifact@v8
+        with:
+          pattern: klient-*
+          path: pliki
+          merge-multiple: true
+
+      - name: Wydanie i podpis
+        env:
+          RDGEN_CONFIG: ${{{{ secrets.RDGEN_CONFIG }}}}
+          RDGEN_SIGNING_KEY: ${{{{ secrets.RDGEN_SIGNING_KEY }}}}
+          GH_TOKEN: ${{{{ github.token }}}}
+          GH_REPO: ${{{{ github.repository }}}}
+          VERSION: ${{{{ inputs.app_version || inputs.version }}}}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/python" r12/publish_release.py --version "$VERSION" --files pliki
+"""
+
+
 def common(text, platform, title):
     text = sub(text, r"^name: [^\n]*\nrun-name: [^\n]*\n", f"name: {title}\nrun-name: {title} ${{{{ inputs.version }}}}\n")
     text = sub(text, r"^      zip_url:\n.*?(?=^      app_version:)", "")
@@ -125,7 +163,7 @@ def windows(text):
     text = sub(text, r'Invoke-WebRequest -Uri \$\{\{ env\.iconlink_url \}\}[^\n]*-OutFile (?=\./res/iconx\.png)', 'Copy-Item "$env:RUNNER_TEMP/rdgen/icon.png" ')
     text = sub(text, r'Invoke-WebRequest -Uri \$\{\{ env\.logolink_url \}\}[^\n]*-OutFile (?=\./rustdesk/data)', 'Copy-Item "$env:RUNNER_TEMP/rdgen/logo.png" ')
     text = sub(text, r"repository: bryangerlach/rdgen\n          ref: master", "repository: ${{ github.repository }}\n          ref: ${{ github.sha }}")
-    return sub(text, step("send file to rdgen server"), """      - name: Sumy kontrolne
+    text = sub(text, step("send file to rdgen server"), """      - name: Sumy kontrolne
         shell: bash
         run: |
           cd ./SignOutput
@@ -144,6 +182,7 @@ def windows(text):
           if-no-files-found: error
           retention-days: 14
 """)
+    return text.rstrip("\n") + "\n" + release_job("build-for-windows-flutter")
 
 
 # Homebrew nie ma juz gotowych paczek dla Intela, wiec "brew install llvm" kompiluje LLVM godzinami.
@@ -164,7 +203,7 @@ def macos(text):
     text = sub(text, re.escape("needs: [generate-bridge, setup]"), "needs: [generate-bridge]")
     text = sub(text, r'curl -k -L (?:(?!curl).)*?iconlink_uuid \}\}" \\\n[^\n]*iconlink_uuid \}\}"\n', 'cp "$RUNNER_TEMP/rdgen/icon.png" ./res/icon.png\n')
     text = sub(text, r'curl -k -L (?:(?!curl).)*?logolink_uuid \}\}" \\\n.*?logolink_uuid \}\}"\n', 'cp "$RUNNER_TEMP/rdgen/logo.png" "$ASSETS_DIR/logo.png"\n')
-    return sub(text, step("send file to rdgen server"), """      - name: Sumy kontrolne
+    text = sub(text, step("send file to rdgen server"), """      - name: Sumy kontrolne
         shell: bash
         run: |
           cd "$GITHUB_WORKSPACE"
@@ -180,6 +219,7 @@ def macos(text):
           if-no-files-found: error
           retention-days: 14
 """)
+    return text.rstrip("\n") + "\n" + release_job("build-for-macos")
 
 
 def topmost(text):
