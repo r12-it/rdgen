@@ -200,6 +200,8 @@ def macos(text):
     text = common(text, "macos", "R12 klient macOS")
     text = sub(text, r"^          brew install llvm create-dmg\n", MACOS_LLVM)
     text = sub(text, r"    env:\n(?=\n    steps:)", "")
+    # GitHub od 29.12.2026 nie przydziela maszyn macos-26 (arm64): "capacity constraints".
+    text = sub(text, r"os: macos-26,$", "os: macos-15,")
     text = sub(text, re.escape("needs: [generate-bridge, setup]"), "needs: [generate-bridge]")
     text = sub(text, r'curl -k -L (?:(?!curl).)*?iconlink_uuid \}\}" \\\n[^\n]*iconlink_uuid \}\}"\n', 'cp "$RUNNER_TEMP/rdgen/icon.png" ./res/icon.png\n')
     text = sub(text, r'curl -k -L (?:(?!curl).)*?logolink_uuid \}\}" \\\n.*?logolink_uuid \}\}"\n', 'cp "$RUNNER_TEMP/rdgen/logo.png" "$ASSETS_DIR/logo.png"\n')
