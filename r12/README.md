@@ -12,6 +12,8 @@ GitHub buduje klienta Windows i macOS. Nie ma serwera rdgen ani publicznego adre
 
 Repozytorium jest publiczne. Artefakty może pobrać każdy zalogowany użytkownik GitHub, więc nie wbudowuj w klienta stałego hasła.
 
+Pole `"r12_contact":"adres@domena"` w `RDGEN_CONFIG` pokazuje adres pomocy na ekranie głównym i w karcie „O programie”.
+
 ## Budowa
 
 1. Actions, **R12 klient Windows** albo **R12 klient macOS**, **Run workflow**, wersja np. `1.5.5`.

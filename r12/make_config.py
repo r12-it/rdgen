@@ -5,6 +5,7 @@ Zapytanie do GitHuba, baza danych i zaszyfrowany ZIP sa podstawione: nic nie wyc
 
 Wejscie (zmienne srodowiska):
   RDGEN_CONFIG   JSON z formularza rdgen (serverIP, key, exename, appname, direction, ...)
+                 Dodatkowe pole r12_contact: adres pomocy pokazywany w oknie klienta
   RDGEN_ICON     opcjonalnie: ikona PNG jako data URL
   RDGEN_LOGO     opcjonalnie: logo PNG jako data URL
   RDGEN_PLATFORM windows | macos
@@ -55,6 +56,9 @@ def load_params():
         if value:
             params[field] = value
     check_update(params)
+    contact = params.get("r12_contact", "")
+    if contact and not re.fullmatch(r"[A-Za-z0-9._-]+@[A-Za-z0-9.-]+", contact):
+        fail("r12_contact musi byc jednym adresem e-mail.")
     return params
 
 
@@ -145,6 +149,8 @@ def main():
             if name in MASKED:
                 print(f"::add-mask::{value}")
             env_file.write(f"{name}={value}\n")
+        if params.get("r12_contact"):
+            env_file.write(f"r12_contact={params['r12_contact']}\n")
     print(f"OK: {inputs['filename']} {params['version']} {params['platform']}, "
           f"ikona: {'tak' if inputs['iconlink_url'] != 'false' else 'nie'}, "
           f"logo: {'tak' if inputs['logolink_url'] != 'false' else 'nie'}")

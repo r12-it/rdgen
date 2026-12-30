@@ -76,6 +76,17 @@ def update_patch():
 """
 
 
+CONTACT = f"""      - name: Adres pomocy w oknie klienta
+        if: ${{{{ env.r12_contact != '' }}}}
+        shell: bash
+        run: |
+          curl -sSfL -o patch_contact.py {OWN_RAW}r12/patch_contact.py
+          PY=$(command -v python3 || command -v python)
+          PYTHONUTF8=1 "$PY" patch_contact.py "${{{{ env.r12_contact }}}}"
+
+"""
+
+
 VERIFY_UPDATE = """      - name: Kontrola autoupdate
         if: ${{ env.update_public_key != '' }}
         shell: bash
@@ -97,7 +108,7 @@ def common(text, platform, title):
     text = sub(text, step("Load Secrets"), config_step(platform))
     text = sub(text, step("Finalize and Cleanup zip/json"), "")
     text = sub(text, step("send file to api server"), "")
-    text = sub(text, step("Apply allow_custom_update patch"), update_patch())
+    text = sub(text, step("Apply allow_custom_update patch"), update_patch() + CONTACT)
     if UPSTREAM_RAW not in text:
         sys.exit("BLAD: brak odwolan do poprawek rdgen")
     text = text.replace(UPSTREAM_RAW, OWN_RAW)
@@ -135,8 +146,20 @@ def windows(text):
 """)
 
 
+# Homebrew nie ma juz gotowych paczek dla Intela, wiec "brew install llvm" kompiluje LLVM godzinami.
+# LLVM sluzy tu tylko jako libclang dla bindgen, a runner ma go juz w obrazie (llvm@N albo Xcode).
+MACOS_LLVM = """          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew install create-dmg
+          LIBCLANG=$(ls "$(brew --prefix)"/opt/llvm*/lib/libclang.dylib "$(xcode-select -p)"/Toolchains/XcodeDefault.xctoolchain/usr/lib/libclang.dylib 2>/dev/null | head -1)
+          test -n "$LIBCLANG" || { echo "BLAD: brak libclang na runnerze"; exit 1; }
+          echo "libclang: $LIBCLANG"
+          echo "LIBCLANG_PATH=$(dirname "$LIBCLANG")" >> "$GITHUB_ENV"
+"""
+
+
 def macos(text):
     text = common(text, "macos", "R12 klient macOS")
+    text = sub(text, r"^          brew install llvm create-dmg\n", MACOS_LLVM)
     text = sub(text, r"    env:\n(?=\n    steps:)", "")
     text = sub(text, re.escape("needs: [generate-bridge, setup]"), "needs: [generate-bridge]")
     text = sub(text, r'curl -k -L (?:(?!curl).)*?iconlink_uuid \}\}" \\\n[^\n]*iconlink_uuid \}\}"\n', 'cp "$RUNNER_TEMP/rdgen/icon.png" ./res/icon.png\n')
